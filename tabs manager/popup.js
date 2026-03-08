@@ -1793,15 +1793,19 @@ async function updateTabStatistics() {
       }
     }
     
-    // Update UI
-    document.getElementById('statMostVisited').textContent = mostVisited;
-    document.getElementById('statUniqueDomains').textContent = Object.keys(domainCount).length;
-    document.getElementById('statPinnedTabs').textContent = pinnedTabs.length;
-    document.getElementById('statAvgTabs').textContent = 
-      allWindows.length > 0 ? Math.round(allTabs.length / allWindows.length) : 0;
+    // Update UI with proper null checks
+    const statMostVisited = document.getElementById('statMostVisited');
+    const statUniqueDomains = document.getElementById('statUniqueDomains');
+    const statPinnedTabs = document.getElementById('statPinnedTabs');
+    const statAvgTabs = document.getElementById('statAvgTabs');
+    
+    if (statMostVisited) statMostVisited.textContent = mostVisited;
+    if (statUniqueDomains) statUniqueDomains.textContent = Object.keys(domainCount).length;
+    if (statPinnedTabs) statPinnedTabs.textContent = pinnedTabs.length;
+    if (statAvgTabs) statAvgTabs.textContent = allWindows.length > 0 ? Math.round(allTabs.length / allWindows.length) : 0;
     
     // Highlight pinned tabs stat card if there are pinned tabs
-    const pinnedStatCard = document.getElementById('statPinnedTabs')?.closest('.stat-card');
+    const pinnedStatCard = statPinnedTabs?.closest('.stat-card');
     if (pinnedStatCard) {
       if (pinnedTabs.length > 0) {
         pinnedStatCard.classList.add('pinned-highlight');
@@ -1812,16 +1816,18 @@ async function updateTabStatistics() {
     
     // Display domain breakdown (top 10)
     const domainList = document.getElementById('domainList');
-    const sortedDomains = Object.entries(domainCount)
-      .sort((a, b) => b[1] - a[1])
-      .slice(0, 10);
-    
-    domainList.innerHTML = sortedDomains.map(([domain, count]) => `
-      <div class="domain-item">
-        <span class="domain-name">${domain}</span>
-        <span class="domain-count">${count} tab${count > 1 ? 's' : ''}</span>
-      </div>
-    `).join('');
+    if (domainList) {
+      const sortedDomains = Object.entries(domainCount)
+        .sort((a, b) => b[1] - a[1])
+        .slice(0, 10);
+      
+      domainList.innerHTML = sortedDomains.map(([domain, count]) => `
+        <div class="domain-item">
+          <span class="domain-name">${domain}</span>
+          <span class="domain-count">${count} tab${count > 1 ? 's' : ''}</span>
+        </div>
+      `).join('');
+    }
     
   } catch (error) {
     console.error('Error updating statistics:', error);
@@ -1834,10 +1840,18 @@ let searchResultTabs = [];
 
 async function searchTabs() {
   const searchInput = document.getElementById('tabSearch');
-  const filterPinned = document.getElementById('filterPinned').checked;
-  const filterAudible = document.getElementById('filterAudible').checked;
+  const filterPinnedEl = document.getElementById('filterPinned');
+  const filterAudibleEl = document.getElementById('filterAudible');
   const resultsDiv = document.getElementById('searchResults');
   const statusDiv = document.getElementById('searchStatus');
+  
+  const filterPinned = filterPinnedEl ? filterPinnedEl.checked : false;
+  const filterAudible = filterAudibleEl ? filterAudibleEl.checked : false;
+  
+  if (!searchInput || !resultsDiv || !statusDiv) {
+    console.warn('Search elements not found in DOM');
+    return;
+  }
   
   const query = searchInput.value.toLowerCase().trim();
   
@@ -1973,13 +1987,17 @@ async function sortTabsByDomain() {
       }
     }
     
-    statusDiv.textContent = `✓ Sorted ${tabs.length} tabs by domain`;
-    statusDiv.className = 'status success';
-    setTimeout(() => { statusDiv.textContent = ''; }, 3000);
+    if (statusDiv) {
+      statusDiv.textContent = `✓ Sorted ${tabs.length} tabs by domain`;
+      statusDiv.className = 'status success';
+      setTimeout(() => { statusDiv.textContent = ''; }, 3000);
+    }
     
   } catch (error) {
-    statusDiv.textContent = `✗ Error: ${error.message}`;
-    statusDiv.className = 'status error';
+    if (statusDiv) {
+      statusDiv.textContent = `✗ Error: ${error.message}`;
+      statusDiv.className = 'status error';
+    }
   }
 }
 
@@ -1993,13 +2011,17 @@ async function sortTabsAlphabetically() {
       await chrome.tabs.move(sorted[i].id, { index: i });
     }
     
-    statusDiv.textContent = `✓ Sorted ${tabs.length} tabs alphabetically`;
-    statusDiv.className = 'status success';
-    setTimeout(() => { statusDiv.textContent = ''; }, 3000);
+    if (statusDiv) {
+      statusDiv.textContent = `✓ Sorted ${tabs.length} tabs alphabetically`;
+      statusDiv.className = 'status success';
+      setTimeout(() => { statusDiv.textContent = ''; }, 3000);
+    }
     
   } catch (error) {
-    statusDiv.textContent = `✗ Error: ${error.message}`;
-    statusDiv.className = 'status error';
+    if (statusDiv) {
+      statusDiv.textContent = `✗ Error: ${error.message}`;
+      statusDiv.className = 'status error';
+    }
   }
 }
 
@@ -2014,13 +2036,17 @@ async function sortTabsByRecent() {
       await chrome.tabs.move(sorted[i].id, { index: i });
     }
     
-    statusDiv.textContent = `✓ Sorted ${tabs.length} tabs by recent activity`;
-    statusDiv.className = 'status success';
-    setTimeout(() => { statusDiv.textContent = ''; }, 3000);
+    if (statusDiv) {
+      statusDiv.textContent = `✓ Sorted ${tabs.length} tabs by recent activity`;
+      statusDiv.className = 'status success';
+      setTimeout(() => { statusDiv.textContent = ''; }, 3000);
+    }
     
   } catch (error) {
-    statusDiv.textContent = `✗ Error: ${error.message}`;
-    statusDiv.className = 'status error';
+    if (statusDiv) {
+      statusDiv.textContent = `✗ Error: ${error.message}`;
+      statusDiv.className = 'status error';
+    }
   }
 }
 
