@@ -1,8 +1,8 @@
 {
   "manifest_version": 3,
   "name": "Tab Manager",
-  "version": "1.0",
-  "description": "Copy all tab URLs and open them in new tabs",
+  "version": "2.0",
+  "description": "Tab Manager with video downloader, torrent/magnet link extractor, privacy scan & more",
   "permissions": [
     "tabs",
     "tabGroups",

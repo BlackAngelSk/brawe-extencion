@@ -1,6 +1,6 @@
 # Tab Manager - Brave Extension
 
-A simple Brave/Chrome extension to copy all tab URLs and open them later.
+A feature-rich Brave/Chrome extension for tab management, video downloading, torrent/magnet link extraction, and privacy scanning.
 
 ## Features
 
@@ -8,6 +8,17 @@ A simple Brave/Chrome extension to copy all tab URLs and open them later.
 - 🎨 **Group Support**: Preserves tab group information (name and color)
 - 🚀 **Open Tabs**: Opens multiple URLs from pasted text (one per line)
 - 🔄 **Restore Groups**: Automatically recreates tab groups when opening saved tabs
+- 🧲 **Torrent & Magnet Links**: Extract magnet links and .torrent file URLs from any page
+  - Scans `<a>` tags and page text for magnet URIs
+  - Detects `.torrent` file download links on pages
+  - Background monitoring for `.torrent` file downloads via network requests
+  - Copy all links, open in torrent client, or download .torrent files
+- 🎬 **Video Downloader**: Detect and download videos from web pages
+- 🔍 **Search & Filter**: Search and filter tabs by title, URL, pinned/audible status
+- 🛠️ **Tab Tools**: Close by domain, sort tabs, pin/unpin management
+- 📊 **Tab Statistics**: Domain breakdown, pinned tab counts, per-window averages
+- 🔒 **Privacy Scan**: Third-party host detection and tracker scanning
+- 💾 **Session Export/Import**: Save and restore tab sessions as JSON
 - Simple and intuitive interface
 - Works with Brave, Chrome, and other Chromium-based browsers
 
@@ -59,18 +70,35 @@ https://stackoverflow.com | Development | blue
 https://gmail.com | Personal | red
 ```
 
+### Torrent & Magnet Links
+1. Click the extension icon and expand the **"🧲 Torrent & Magnet Links"** section
+2. Click **"🔍 Scan Page for Links"** to detect magnet links and .torrent files
+3. Results are shown in three categories:
+   - **Magnet Links**: `magnet:?xt=urn:btih:...` URIs found on the page
+   - **Torrent Files**: `.torrent` download links found on the page
+   - **Network-Detected**: `.torrent` files detected via background network monitoring
+4. For each link you can:
+   - **📋 Copy** the URL to clipboard
+   - **🚀 Open** in your default torrent client (magnet links) or browser
+   - **⬇️ Download** .torrent files
+5. Use **"📋 Copy All"** to copy all links of a type at once
+
 ## File Structure
 
 ```
 brawe-extencion/
-├── manifest.json       # Extension configuration
-├── popup.html          # Extension popup interface
-├── popup.js            # Main functionality
-├── popup.css           # Styling
-├── icon16.png          # Extension icon (16x16)
-├── icon48.png          # Extension icon (48x48)
-├── icon128.png         # Extension icon (128x128)
-└── README.md           # This file
+├── tabs manager/
+│   ├── manifest.json       # Extension configuration (v2.0)
+│   ├── popup.html          # Extension popup interface
+│   ├── popup.js            # Main functionality
+│   ├── popup.css           # Styling
+│   ├── background.js       # Background service worker (video + torrent detection)
+│   ├── content.js          # Content script (page messaging bridge)
+│   ├── injected.js         # Injected page-context script (DOM scanning)
+│   ├── icon16.png          # Extension icon (16x16)
+│   ├── icon48.png          # Extension icon (48x48)
+│   ├── icon128.png         # Extension icon (128x128)
+│   └── README.md           # This file
 ```
 
 ## Note About Icons
@@ -85,6 +113,11 @@ The extension requires icon files. You can:
 This extension requires the following permissions:
 - **tabs**: To access and read tab URLs
 - **tabGroups**: To access and manage tab groups
+- **scripting**: To inject content scripts for video/torrent detection
+- **activeTab**: To interact with the current active tab
+- **downloads**: To download video and .torrent files
+- **webRequest**: To detect video and .torrent file network requests
+- **storage**: To persist settings and tracker lists
 
 ## License
 

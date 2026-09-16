@@ -3,68 +3,92 @@
 if (!window.__videoBlobsInitialized) {
   window.__videoBlobsInitialized = true;
   console.log('Initializing blob capture system...');
-  
+
   // Store actual blob objects
   window.__videoBlobs = window.__videoBlobs || {};
-  // Capture MediaSource chunks so we can reconstruct a Blob for MSE streams (e.g., YouTube)
-  // Structure: __mseCaptures[mseId] = { sources: { sourceId: { mimeType, buffers[], totalBytes } } }
   window.__mseCaptures = window.__mseCaptures || {};
   window.__mseUrlToId = window.__mseUrlToId || {};
   window.__ffmpegLoader = window.__ffmpegLoader || null;
   window.__ffmpegInstance = window.__ffmpegInstance || null;
-  window.__trackerBlockList = window.__trackerBlockList || []; // List of tracker names to block
+  window.__trackerBlockList = window.__trackerBlockList || [];
   window.__videoDownloaderEnabled = window.__videoDownloaderEnabled !== false;
   const isEnabled = () => window.__videoDownloaderEnabled !== false;
   const detectedBlobs = [];
-  
-  // Disable MSE capture by default since it can break video playback on sites like YouTube
-  // Only capture blobs from URL.createObjectURL which is safer
-  let mseEnabled = false;
 
-  // Tracker blocking: intercept script creation (DISABLED - breaks YouTube)
-  // const originalCreateElement = document.createElement;
-  // document.createElement = function(tagName) {
-  //   const element = originalCreateElement.call(document, tagName);
-  //   
-  //   if (tagName.toLowerCase() === 'script') {
-  //     const handler = {
-  //       set(target, prop, value) {
-  //         if (prop === 'src' && typeof value === 'string') {
-  //           const trackerMatch = window.__trackerBlockList.some(tracker => 
-  //             value.toLowerCase().includes(tracker.toLowerCase())
-  //           );
-  //           
-  //           if (trackerMatch) {
-  //             console.warn('[TRACKER BLOCKED]', value);
-  //             return true;
-  //           }
-  //         }
-  //         target[prop] = value;
-  //         return true;
-  //       }
-  //     };
-  //     
-  //     return new Proxy(element, handler);
-  //   }
-  //   
-  //   return element;
-  // };
-  
-  // Also block fetch/XMLHttpRequest to tracking endpoints (DISABLED - breaks YouTube)
-  // const origFetch = window.fetch;
-  // window.fetch = function(...args) {
-  //   const url = args[0];
-  //   if (typeof url === 'string') {
-  //     const trackerMatch = window.__trackerBlockList.some(tracker =>
-  //       url.toLowerCase().includes(tracker.toLowerCase())
-  //     );
-  //     if (trackerMatch) {
-  //       console.warn('[TRACKER BLOCKED]', url);
-  //       return Promise.reject(new Error('Tracker blocked: ' + url));
-  //     }
-  //   }
-  //   return origFetch.apply(this, args);
-  // };
+  // ==================== MAGNET & TORRENT LINK SCANNING ====================
+
+  function scanMagnetLinks() {
+    const magnetLinks = [];
+    // Scan <a> elements for magnet: hrefs
+    document.querySelectorAll('a[href^="magnet:"]').forEach(a => {
+      const href = a.getAttribute('href');
+      if (href && href.includes('xt=urn:btih:')) {
+        const linkInfo = {
+          url: href,
+          text: (a.textContent || '').trim().substring(0, 120),
+          title: a.getAttribute('title') || ''
+        };
+        // Avoid duplicates
+        if (!magnetLinks.some(m => m.url === href)) {
+          magnetLinks.push(linkInfo);
+        }
+      }
+    });
+
+    // Also scan page text for magnet URIs that may not be in <a> tags
+    const bodyText = document.body ? document.body.innerText : '';
+    const magnetRegex = /magnet:\?xt=urn:btih:[A-Za-z0-9]+[^\s"<>]*/g;
+    let match;
+    while ((match = magnetRegex.exec(bodyText)) !== null) {
+      const url = match[0];
+      if (!magnetLinks.some(m => m.url === url)) {
+        magnetLinks.push({ url, text: url.substring(0, 80), title: '' });
+      }
+    }
+
+    return magnetLinks;
+  }
+
+  function scanTorrentLinks() {
+    const torrentLinks = [];
+    // Scan <a> elements for .torrent file hrefs
+    document.querySelectorAll('a[href]').forEach(a => {
+      const href = a.getAttribute('href');
+      if (href && /\.torrent(\?|$)/i.test(href)) {
+        let resolvedUrl = href;
+        try {
+          resolvedUrl = new URL(href, window.location.origin).href;
+        } catch (e) { /* use raw href */ }
+        const linkInfo = {
+          url: resolvedUrl,
+          text: (a.textContent || '').trim().substring(0, 120),
+          title: a.getAttribute('title') || '',
+          filename: resolvedUrl.split('/').pop().split('?')[0]
+        };
+        if (!torrentLinks.some(t => t.url === resolvedUrl)) {
+          torrentLinks.push(linkInfo);
+        }
+      }
+    });
+
+    // Scan text nodes for .torrent URLs
+    const bodyText = document.body ? document.body.innerText : '';
+    const torrentRegex = /https?:\/\/[^\s"<>]*\.torrent\b[^\s"<>]*/gi;
+    let match;
+    while ((match = torrentRegex.exec(bodyText)) !== null) {
+      const url = match[0];
+      if (!torrentLinks.some(t => t.url === url)) {
+        torrentLinks.push({
+          url,
+          text: url.substring(0, 80),
+          title: '',
+          filename: url.split('/').pop().split('?')[0]
+        });
+      }
+    }
+
+    return torrentLinks;
+  }
 
   // Helper: rebuild blob from captured MSE buffers (choose best track)
   function pickBestSource(capture) {
@@ -285,8 +309,6 @@ if (!window.__videoBlobsInitialized) {
     };
   }
 
-  // Intercept URL.createObjectURL to capture blobs and MediaSources (DISABLED - can break video playback)
-  // The network detection in background.js is safer and more reliable
   const origCreateObjectURL = URL.createObjectURL;
   URL.createObjectURL = function(blob) {
     const url = origCreateObjectURL.apply(this, arguments);
@@ -300,62 +322,14 @@ if (!window.__videoBlobsInitialized) {
         window.__mseCaptures[blob.__mseId] = { sources: {} };
       }
       window.__mseUrlToId[url] = blob.__mseId;
-      console.log('✓ MediaSource URL mapped:', url.substring(0, 60) + '...', 'id:', blob.__mseId);
+      // MediaSource URL mapped (for reference)
+    console.log('✓ MediaSource URL mapped:', url.substring(0, 60) + '...', 'id:', blob.__mseId);
     }
 
-    // Don't store blobs - use network detection instead (safer for YouTube)
     return url;
   };
 
-  // Intercept fetch for blob: URLs so popup/content can fetch reconstructed blobs (DISABLED - can break playback)
-  // if (typeof window.fetch === 'function') {
-  //   const origFetch = window.fetch;
-  //   window.fetch = async function(resource, init) {
-  //     try {
-  //       const url = typeof resource === 'string' ? resource : (resource && resource.url);
-  //       if (url && typeof url === 'string' && url.startsWith('blob:')) {
-  //         let blob = window.__videoBlobs[url];
-  //         if (!blob) {
-  //           blob = reconstructBlobFromMSE(url);
-  //         }
-  //         if (blob) {
-  //           return new Response(blob, { status: 200, statusText: 'OK' });
-  //         }
-  //       }
-  //     } catch (e) {
-  //       console.warn('blob fetch shim failed:', e.message);
-  //     }
-  //     return origFetch.apply(this, arguments);
-  //   };
-  // }
-
-  // Monitor video elements with throttling to avoid freezing (DISABLED - use network detection instead)
-  let lastScanTime = 0;
-  const SCAN_THROTTLE_MS = 3000;
-  
-  function scanVideos() {
-    // Disabled - network detection is safer
-    return;
-  }
-
-  // Don't scan on page load
-  // scanVideos();
-  
-  // Don't use interval scanning (causes YouTube freezing)
-  // setInterval(scanVideos, 5000);
-
-  // Don't attach MutationObserver (causes YouTube to stall)
-  // function attachObserver() {
-  //   if (document.body) {
-  //     new MutationObserver(scanVideos).observe(document.body, { subtree: true, childList: true });
-  //     console.log('Mutation observer attached');
-  //   } else {
-  //     setTimeout(attachObserver, 100);
-  //   }
-  // }
-  // attachObserver();
-
-  // Listen for download requests
+  // Listen for download requests and torrent/magnet scanning
   window.addEventListener('message', async (event) => {
     if (event.source !== window) return;
     
@@ -364,6 +338,14 @@ if (!window.__videoBlobsInitialized) {
       if (!isEnabled()) {
         detectedBlobs.length = 0;
       }
+    }
+    else if (event.data.type === 'GET_MAGNET_LINKS') {
+      const links = scanMagnetLinks();
+      window.postMessage({ type: 'MAGNET_LINKS_RESULT', links }, '*');
+    }
+    else if (event.data.type === 'GET_TORRENT_LINKS') {
+      const links = scanTorrentLinks();
+      window.postMessage({ type: 'TORRENT_LINKS_RESULT', links }, '*');
     }
     else if (event.data.type === 'DOWNLOAD_BLOB') {
       if (!isEnabled()) {

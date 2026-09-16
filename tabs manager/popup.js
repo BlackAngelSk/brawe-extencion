@@ -1762,6 +1762,210 @@ document.getElementById('saveTrackerList').addEventListener('click', async () =>
 // Load tracker list on popup open
 loadTrackerBlockList();
 
+// ==================== TORRENT & MAGNET LINKS ====================
+
+function escapeHtml(str) {
+  const div = document.createElement('div');
+  div.textContent = str || '';
+  return div.innerHTML;
+}
+
+function escapeAttr(str) {
+  return (str || '').replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/'/g, '&#39;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+}
+
+async function scanTorrentMagnetLinks() {
+  const statusDiv = document.getElementById('torrentStatus');
+  const noResultsDiv = document.getElementById('noTorrentsFound');
+  statusDiv.textContent = '🔍 Scanning page for magnet & torrent links...';
+  statusDiv.className = 'status';
+
+  try {
+    const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
+    if (!tab) { statusDiv.textContent = '✗ No active tab found'; statusDiv.className = 'status error'; return; }
+
+    let magnetLinks = [];
+    let torrentLinks = [];
+    let bgTorrents = [];
+
+    try { 
+      const r = await chrome.tabs.sendMessage(tab.id, { action: 'getMagnetLinks' }); 
+      magnetLinks = r?.links || []; 
+    } catch(e) { 
+      console.warn('[Torrent Scan] Failed to get magnet links:', e.message); 
+    }
+    try { 
+      const r = await chrome.tabs.sendMessage(tab.id, { action: 'getTorrentLinks' }); 
+      torrentLinks = r?.links || []; 
+    } catch(e) { 
+      console.warn('[Torrent Scan] Failed to get torrent links:', e.message); 
+    }
+    try { 
+      const r = await chrome.runtime.sendMessage({ action: 'getDetectedTorrents', tabId: tab.id }); 
+      bgTorrents = r?.torrents || []; 
+    } catch(e) { 
+      console.warn('[Torrent Scan] Failed to get background torrents:', e.message); 
+    }
+
+    renderMagnetLinks(magnetLinks);
+    renderTorrentFileLinks(torrentLinks);
+    renderBgDetectedTorrents(bgTorrents);
+
+    const totalFound = magnetLinks.length + torrentLinks.length + bgTorrents.length;
+    if (totalFound === 0) {
+      noResultsDiv.classList.remove('hidden');
+      statusDiv.textContent = 'ℹ No magnet links or torrent files found on this page.';
+      statusDiv.className = 'status subtle';
+    } else {
+      noResultsDiv.classList.add('hidden');
+      statusDiv.textContent = `✓ Found ${magnetLinks.length} magnet, ${torrentLinks.length} torrent file(s), ${bgTorrents.length} network-detected.`;
+      statusDiv.className = 'status success';
+      setTimeout(() => { statusDiv.textContent = ''; statusDiv.className = 'status'; }, 4000);
+    }
+  } catch (error) {
+    statusDiv.textContent = `✗ Error: ${error.message}`;
+    statusDiv.className = 'status error';
+  }
+}
+
+function renderMagnetLinks(links) {
+  const section = document.getElementById('magnetLinksSection');
+  const listDiv = document.getElementById('magnetLinksList');
+  const countSpan = document.getElementById('magnetCount');
+  countSpan.textContent = links.length;
+  if (links.length === 0) { section.classList.add('hidden'); return; }
+  section.classList.remove('hidden');
+
+  listDiv.innerHTML = links.map((link, i) => {
+    const hashMatch = link.url.match(/xt=urn:btih:([A-Za-z0-9]+)/i);
+    const hash = hashMatch ? hashMatch[1].substring(0, 12) + '...' : '';
+    const displayText = link.text || link.title || hash || `Magnet #${i + 1}`;
+    const shortUrl = link.url.length > 60 ? link.url.substring(0, 57) + '...' : link.url;
+    return `
+      <div class="torrent-link-item magnet">
+        <div class="torrent-link-info">
+          <div class="torrent-link-text" title="${escapeHtml(displayText)}">${escapeHtml(displayText)}</div>
+          <div class="torrent-link-url" title="${escapeHtml(link.url)}">${escapeHtml(shortUrl)}</div>
+        </div>
+        <div class="torrent-link-actions">
+          <button class="btn-small-action btn-copy torrent-copy-magnet" data-url="${escapeAttr(link.url)}" title="Copy magnet link">📋</button>
+          <button class="btn-small-action btn-open torrent-open-magnet" data-url="${escapeAttr(link.url)}" title="Open in torrent client">🚀</button>
+        </div>
+      </div>`;
+  }).join('');
+
+  listDiv.querySelectorAll('.torrent-copy-magnet').forEach(btn => {
+    btn.addEventListener('click', async () => {
+      try { await navigator.clipboard.writeText(btn.getAttribute('data-url')); btn.textContent = '✓'; setTimeout(() => { btn.textContent = '📋'; }, 1500); } catch(e) {}
+    });
+  });
+  listDiv.querySelectorAll('.torrent-open-magnet').forEach(btn => {
+    btn.addEventListener('click', () => { chrome.tabs.create({ url: btn.getAttribute('data-url') }); });
+  });
+}
+
+function renderTorrentFileLinks(links) {
+  const section = document.getElementById('torrentFileLinksSection');
+  const listDiv = document.getElementById('torrentFileLinksList');
+  const countSpan = document.getElementById('torrentFileCount');
+  countSpan.textContent = links.length;
+  if (links.length === 0) { section.classList.add('hidden'); return; }
+  section.classList.remove('hidden');
+
+  listDiv.innerHTML = links.map((link, i) => {
+    const displayText = link.text || link.title || link.filename || `Torrent #${i + 1}`;
+    const shortUrl = link.url.length > 60 ? link.url.substring(0, 57) + '...' : link.url;
+    return `
+      <div class="torrent-link-item torrent-file">
+        <div class="torrent-link-info">
+          <div class="torrent-link-text" title="${escapeHtml(displayText)}">${escapeHtml(displayText)}</div>
+          <div class="torrent-link-url" title="${escapeHtml(link.url)}">${escapeHtml(shortUrl)}</div>
+          ${link.filename ? `<div class="torrent-link-filename">${escapeHtml(link.filename)}</div>` : ''}
+        </div>
+        <div class="torrent-link-actions">
+          <button class="btn-small-action btn-copy torrent-copy-tfile" data-url="${escapeAttr(link.url)}" title="Copy URL">📋</button>
+          <button class="btn-small-action btn-download torrent-download-tfile" data-url="${escapeAttr(link.url)}" data-filename="${escapeAttr(link.filename || 'file.torrent')}" title="Download">⬇️</button>
+          <button class="btn-small-action btn-open torrent-open-tfile" data-url="${escapeAttr(link.url)}" title="Open">🚀</button>
+        </div>
+      </div>`;
+  }).join('');
+
+  listDiv.querySelectorAll('.torrent-copy-tfile').forEach(btn => {
+    btn.addEventListener('click', async () => {
+      try { await navigator.clipboard.writeText(btn.getAttribute('data-url')); btn.textContent = '✓'; setTimeout(() => { btn.textContent = '📋'; }, 1500); } catch(e) {}
+    });
+  });
+  listDiv.querySelectorAll('.torrent-download-tfile').forEach(btn => {
+    btn.addEventListener('click', async () => {
+      try { btn.textContent = '⏳'; await chrome.downloads.download({ url: btn.getAttribute('data-url'), filename: 'Torrents/' + btn.getAttribute('data-filename'), saveAs: true }); btn.textContent = '✓'; setTimeout(() => { btn.textContent = '⬇️'; }, 1500); } catch(e) { btn.textContent = '✗'; setTimeout(() => { btn.textContent = '⬇️'; }, 1500); }
+    });
+  });
+  listDiv.querySelectorAll('.torrent-open-tfile').forEach(btn => {
+    btn.addEventListener('click', () => { chrome.tabs.create({ url: btn.getAttribute('data-url') }); });
+  });
+}
+
+function renderBgDetectedTorrents(torrents) {
+  const section = document.getElementById('bgDetectedTorrentsSection');
+  const listDiv = document.getElementById('bgDetectedTorrentsList');
+  if (torrents.length === 0) { section.classList.add('hidden'); return; }
+  section.classList.remove('hidden');
+
+  listDiv.innerHTML = torrents.map(t => {
+    const shortUrl = t.url.length > 60 ? t.url.substring(0, 57) + '...' : t.url;
+    const timeStr = new Date(t.timestamp).toLocaleTimeString();
+    return `
+      <div class="torrent-link-item network-detected">
+        <div class="torrent-link-info">
+          <div class="torrent-link-text" title="${escapeHtml(t.filename)}">📄 ${escapeHtml(t.filename)}</div>
+          <div class="torrent-link-url" title="${escapeHtml(t.url)}">${escapeHtml(shortUrl)}</div>
+          <div class="torrent-link-filename">${t.contentType} • ${timeStr}</div>
+        </div>
+        <div class="torrent-link-actions">
+          <button class="btn-small-action btn-copy torrent-copy-bg" data-url="${escapeAttr(t.url)}" title="Copy URL">📋</button>
+          <button class="btn-small-action btn-download torrent-download-bg" data-url="${escapeAttr(t.url)}" data-filename="${escapeAttr(t.filename)}" title="Download">⬇️</button>
+        </div>
+      </div>`;
+  }).join('');
+
+  listDiv.querySelectorAll('.torrent-copy-bg').forEach(btn => {
+    btn.addEventListener('click', async () => {
+      try { await navigator.clipboard.writeText(btn.getAttribute('data-url')); btn.textContent = '✓'; setTimeout(() => { btn.textContent = '📋'; }, 1500); } catch(e) {}
+    });
+  });
+  listDiv.querySelectorAll('.torrent-download-bg').forEach(btn => {
+    btn.addEventListener('click', async () => {
+      try { btn.textContent = '⏳'; await chrome.downloads.download({ url: btn.getAttribute('data-url'), filename: 'Torrents/' + btn.getAttribute('data-filename'), saveAs: true }); btn.textContent = '✓'; setTimeout(() => { btn.textContent = '⬇️'; }, 1500); } catch(e) { btn.textContent = '✗'; setTimeout(() => { btn.textContent = '⬇️'; }, 1500); }
+    });
+  });
+}
+
+// Copy all magnet links
+document.getElementById('copyAllMagnets').addEventListener('click', async () => {
+  const urls = Array.from(document.querySelectorAll('.torrent-copy-magnet')).map(b => b.getAttribute('data-url'));
+  if (urls.length > 0) { try { await navigator.clipboard.writeText(urls.join('\n')); const btn = document.getElementById('copyAllMagnets'); btn.textContent = '✓ Copied!'; setTimeout(() => { btn.textContent = '📋 Copy All'; }, 1500); } catch(e) {} }
+});
+
+// Copy all torrent file links
+document.getElementById('copyAllTorrents').addEventListener('click', async () => {
+  const urls = Array.from(document.querySelectorAll('.torrent-copy-tfile')).map(b => b.getAttribute('data-url'));
+  if (urls.length > 0) { try { await navigator.clipboard.writeText(urls.join('\n')); const btn = document.getElementById('copyAllTorrents'); btn.textContent = '✓ Copied!'; setTimeout(() => { btn.textContent = '📋 Copy All'; }, 1500); } catch(e) {} }
+});
+
+// Clear background-detected torrents
+document.getElementById('clearBgTorrents').addEventListener('click', async () => {
+  try {
+    const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
+    if (tab) await chrome.runtime.sendMessage({ action: 'clearDetectedTorrents', tabId: tab.id });
+    document.getElementById('bgDetectedTorrentsSection').classList.add('hidden');
+    const s = document.getElementById('torrentStatus'); s.textContent = '✓ Network-detected torrents cleared.'; s.className = 'status success';
+    setTimeout(() => { s.textContent = ''; s.className = 'status'; }, 2000);
+  } catch(e) {}
+});
+
+// Scan button handler
+document.getElementById('scanTorrentLinks').addEventListener('click', scanTorrentMagnetLinks);
+
 // ==================== TAB STATISTICS ====================
 
 async function updateTabStatistics() {

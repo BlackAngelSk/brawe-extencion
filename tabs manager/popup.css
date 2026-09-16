@@ -1273,4 +1273,337 @@ textarea:focus {
   .breakdown-title {
     color: #b0b0b0;
   }
+
+  .torrent-group {
+    background: #2a2a2a;
+  }
+
+  .torrent-link-item {
+    background: #2a2a2a;
+    border-left-color: #4caf50;
+  }
+
+  .torrent-link-text {
+    color: #e0e0e0;
+  }
+
+  .torrent-link-url {
+    color: #808080;
+  }
+
+  .torrent-empty {
+    color: #b0b0b0;
+  }
+
+  .btn-small-action {
+    background: #333;
+    color: #b0b0b0;
+    border-color: #555;
+  }
+
+  .btn-small-action:hover {
+    background: #444;
+  }
+}
+
+/* ==================== TORRENT & MAGNET SECTION ==================== */
+
+.torrent-section .collapsible-header {
+  background: linear-gradient(135deg, #4caf50 0%, #2e7d32 100%);
+  color: white;
+  border-radius: 8px 8px 0 0;
+  padding: 12px 15px;
+}
+
+.torrent-section .collapsible-body {
+  background: transparent;
+  padding: 15px;
+}
+
+.torrent-group {
+  margin-bottom: 12px;
+  border: 1px solid #e0e0e0;
+  border-radius: 8px;
+  overflow: hidden;
+  background: #fafafa;
+}
+
+.torrent-group.hidden {
+  display: none;
+}
+
+.torrent-group-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 8px 12px;
+  background: #f0f0f0;
+  border-bottom: 1px solid #e0e0e0;
+}
+
+.torrent-group-title {
+  font-size: 12px;
+  font-weight: 600;
+  color: #333;
+}
+
+.torrent-links-list {
+  max-height: 200px;
+  overflow-y: auto;
+  padding: 6px;
+}
+
+.torrent-link-item {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  padding: 8px 10px;
+  margin-bottom: 4px;
+  background: white;
+  border: 1px solid #e8e8e8;
+  border-left: 3px solid #4caf50;
+  border-radius: 6px;
+  gap: 8px;
+  transition: background 0.15s ease;
+}
+
+.torrent-link-item:hover {
+  background: #f5f5f5;
+}
+
+.torrent-link-item:last-child {
+  margin-bottom: 0;
+}
+
+.torrent-link-info {
+  flex: 1;
+  min-width: 0;
+}
+
+.torrent-link-text {
+  font-size: 12px;
+  font-weight: 500;
+  color: #333;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.torrent-link-url {
+  font-size: 10px;
+  color: #888;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  margin-top: 2px;
+  word-break: break-all;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+}
+
+.torrent-link-filename {
+  font-size: 10px;
+  color: #666;
+  font-style: italic;
+  margin-top: 2px;
+}
+
+.torrent-link-actions {
+  display: flex;
+  gap: 4px;
+  flex-shrink: 0;
+}
+
+.btn-small-action {
+  padding: 5px 10px;
+  font-size: 10px;
+  border: 1px solid #ddd;
+  border-radius: 4px;
+  cursor: pointer;
+  font-weight: 600;
+  white-space: nowrap;
+  background: white;
+  color: #333;
+  transition: all 0.15s ease;
+}
+
+.btn-small-action:hover {
+  background: #e0e0e0;
+  transform: translateY(-1px);
+}
+
+.btn-small-action.btn-danger {
+  background: #ffebee;
+  color: #c62828;
+  border-color: #ef9a9a;
+}
+
+.btn-small-action.btn-danger:hover {
+  background: #c62828;
+  color: white;
+}
+
+.btn-small-action.btn-copy {
+  background: #e3f2fd;
+  color: #1565c0;
+  border-color: #90caf9;
+}
+
+.btn-small-action.btn-copy:hover {
+  background: #1565c0;
+  color: white;
+}
+
+.btn-small-action.btn-open {
+  background: #e8f5e9;
+  color: #2e7d32;
+  border-color: #a5d6a7;
+}
+
+.btn-small-action.btn-open:hover {
+  background: #2e7d32;
+  color: white;
+}
+
+.btn-small-action.btn-download {
+  background: #fff3e0;
+  color: #e65100;
+  border-color: #ffcc80;
+}
+
+.btn-small-action.btn-download:hover {
+  background: #e65100;
+  color: white;
+}
+
+.torrent-empty {
+  text-align: center;
+  padding: 16px;
+  color: #999;
+  font-size: 12px;
+  font-style: italic;
+}
+
+.torrent-empty.hidden {
+  display: none;
+}
+
+.torrent-link-item.magnet {
+  border-left-color: #7c4dff;
+}
+
+.torrent-link-item.torrent-file {
+  border-left-color: #ff9800;
+}
+
+.torrent-link-item.network-detected {
+  border-left-color: #2196f3;
+}
+
+/* Scrollbar for torrent links list */
+.torrent-links-list::-webkit-scrollbar {
+  width: 6px;
+}
+
+.torrent-links-list::-webkit-scrollbar-track {
+  background: #f0f0f0;
+  border-radius: 3px;
+}
+
+.torrent-links-list::-webkit-scrollbar-thumb {
+  background: #ccc;
+  border-radius: 3px;
+}
+
+.torrent-links-list::-webkit-scrollbar-thumb:hover {
+  background: #aaa;
+}
+
+@media (prefers-color-scheme: dark) {
+  .torrent-section .collapsible-body {
+    background: transparent;
+  }
+
+  .torrent-group {
+    border-color: #404040;
+    background: #2a2a2a;
+  }
+
+  .torrent-group-header {
+    background: #333;
+    border-bottom-color: #404040;
+  }
+
+  .torrent-group-title {
+    color: #e0e0e0;
+  }
+
+  .torrent-link-item {
+    background: #2a2a2a;
+    border-color: #404040;
+    border-left-color: #4caf50;
+  }
+
+  .torrent-link-item:hover {
+    background: #333;
+  }
+
+  .torrent-link-text {
+    color: #e0e0e0;
+  }
+
+  .torrent-link-url {
+    color: #808080;
+  }
+
+  .torrent-link-filename {
+    color: #b0b0b0;
+  }
+
+  .torrent-empty {
+    color: #808080;
+  }
+
+  .btn-small-action {
+    background: #333;
+    color: #e0e0e0;
+    border-color: #555;
+  }
+
+  .btn-small-action:hover {
+    background: #444;
+  }
+
+  .btn-small-action.btn-danger {
+    background: #4a2020;
+    color: #ef9a9a;
+    border-color: #6a3030;
+  }
+
+  .btn-small-action.btn-copy {
+    background: #1a2a3a;
+    color: #90caf9;
+    border-color: #2a3a4a;
+  }
+
+  .btn-small-action.btn-open {
+    background: #1a2a1a;
+    color: #a5d6a7;
+    border-color: #2a3a2a;
+  }
+
+  .btn-small-action.btn-download {
+    background: #2a2a1a;
+    color: #ffcc80;
+    border-color: #3a3a2a;
+  }
+
+  .torrent-links-list::-webkit-scrollbar-track {
+    background: #2a2a2a;
+  }
+
+  .torrent-links-list::-webkit-scrollbar-thumb {
+    background: #555;
+  }
 }

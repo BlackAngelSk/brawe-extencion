@@ -1,5 +1,6 @@
-// Background service worker for video detection
+// Background service worker for video and torrent detection
 let detectedVideos = {};
+let detectedTorrents = {};
 let videoDownloaderEnabled = true;
 
 // Load persisted toggle state
@@ -114,6 +115,46 @@ chrome.webRequest.onHeadersReceived.addListener(
           }
         }
       }
+
+      // Detect .torrent files by content-type
+      if (contentType && (contentType.includes('application/x-bittorrent') || contentType.includes('application/torrent'))) {
+        if (!detectedTorrents[tabId]) {
+          detectedTorrents[tabId] = [];
+        }
+        if (!detectedTorrents[tabId].some(t => t.url === details.url)) {
+          const filename = details.url.split('/').pop().split('?')[0] || 'file.torrent';
+          detectedTorrents[tabId].push({
+            url: details.url,
+            timestamp: Date.now(),
+            filename: filename,
+            contentType: contentType
+          });
+          console.log(`Torrent file detected via header on tab ${tabId}:`, details.url);
+          if (detectedTorrents[tabId].length > 20) {
+            detectedTorrents[tabId] = detectedTorrents[tabId].slice(-20);
+          }
+        }
+      }
+
+      // Also detect .torrent files by URL extension
+      if (details.url.toLowerCase().includes('.torrent')) {
+        if (!detectedTorrents[tabId]) {
+          detectedTorrents[tabId] = [];
+        }
+        if (!detectedTorrents[tabId].some(t => t.url === details.url)) {
+          const filename = details.url.split('/').pop().split('?')[0] || 'file.torrent';
+          detectedTorrents[tabId].push({
+            url: details.url,
+            timestamp: Date.now(),
+            filename: filename,
+            contentType: contentType || 'unknown'
+          });
+          console.log(`Torrent file detected via URL on tab ${tabId}:`, details.url);
+          if (detectedTorrents[tabId].length > 20) {
+            detectedTorrents[tabId] = detectedTorrents[tabId].slice(-20);
+          }
+        }
+      }
     } catch (error) {
       console.error('Error in onHeadersReceived:', error);
     }
@@ -125,6 +166,7 @@ chrome.webRequest.onHeadersReceived.addListener(
 // Clean up when tabs are closed
 chrome.tabs.onRemoved.addListener((tabId) => {
   delete detectedVideos[tabId];
+  delete detectedTorrents[tabId];
 });
 
 // Handle messages from popup
@@ -153,6 +195,16 @@ chrome.runtime.onMessage.addListener((request, sender, sendResponse) => {
       detectedVideos[tabId] = [];
       console.log(`Cleared videos for tab ${tabId}`);
       sendResponse({ success: true });
+    } else if (request.action === 'getDetectedTorrents') {
+      const tabId = request.tabId;
+      const torrents = detectedTorrents[tabId] || [];
+      console.log(`Sending ${torrents.length} torrents for tab ${tabId}`);
+      sendResponse({ torrents: torrents });
+    } else if (request.action === 'clearDetectedTorrents') {
+      const tabId = request.tabId;
+      detectedTorrents[tabId] = [];
+      console.log(`Cleared torrents for tab ${tabId}`);
+      sendResponse({ success: true });
     }
   } catch (error) {
     console.error('Error handling message:', error);
@@ -162,7 +214,7 @@ chrome.runtime.onMessage.addListener((request, sender, sendResponse) => {
   return true; // Keep channel open for async response
 });
 
-// Clean up old videos periodically (every 5 minutes)
+// Clean up old videos and torrents periodically (every 5 minutes)
 setInterval(() => {
   const now = Date.now();
   const maxAge = 30 * 60 * 1000; // 30 minutes
@@ -171,9 +223,17 @@ setInterval(() => {
     detectedVideos[tabId] = detectedVideos[tabId].filter(
       v => (now - v.timestamp) < maxAge
     );
-    
     if (detectedVideos[tabId].length === 0) {
       delete detectedVideos[tabId];
+    }
+  }
+
+  for (const tabId in detectedTorrents) {
+    detectedTorrents[tabId] = detectedTorrents[tabId].filter(
+      t => (now - t.timestamp) < maxAge
+    );
+    if (detectedTorrents[tabId].length === 0) {
+      delete detectedTorrents[tabId];
     }
   }
 }, 5 * 60 * 1000);

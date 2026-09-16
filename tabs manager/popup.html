@@ -181,6 +181,51 @@
       </div>
     </div>
 
+    <!-- Torrent & Magnet Links -->
+    <div class="section torrent-section collapsible">
+      <div class="collapsible-header" data-target="torrentBody">
+        <h3>🧲 Torrent & Magnet Links</h3>
+        <button class="collapse-toggle" data-target="torrentBody" aria-expanded="true" title="Collapse/expand">▾</button>
+      </div>
+      <div id="torrentBody" class="collapsible-body">
+        <button id="scanTorrentLinks" class="btn btn-primary" style="width: 100%; margin-bottom: 10px;">
+          🔍 Scan Page for Links
+        </button>
+        <div id="torrentStatus" class="status"></div>
+
+        <!-- Magnet Links -->
+        <div id="magnetLinksSection" class="torrent-group hidden">
+          <div class="torrent-group-header">
+            <span class="torrent-group-title">🧲 Magnet Links (<span id="magnetCount">0</span>)</span>
+            <button id="copyAllMagnets" class="btn-small-action">📋 Copy All</button>
+          </div>
+          <div id="magnetLinksList" class="torrent-links-list"></div>
+        </div>
+
+        <!-- Torrent File Links -->
+        <div id="torrentFileLinksSection" class="torrent-group hidden">
+          <div class="torrent-group-header">
+            <span class="torrent-group-title">📄 Torrent Files (<span id="torrentFileCount">0</span>)</span>
+            <button id="copyAllTorrents" class="btn-small-action">📋 Copy All</button>
+          </div>
+          <div id="torrentFileLinksList" class="torrent-links-list"></div>
+        </div>
+
+        <!-- Background-Detected Torrents -->
+        <div id="bgDetectedTorrentsSection" class="torrent-group hidden">
+          <div class="torrent-group-header">
+            <span class="torrent-group-title">🌐 Network-Detected (.torrent files)</span>
+            <button id="clearBgTorrents" class="btn-small-action btn-danger">✕ Clear</button>
+          </div>
+          <div id="bgDetectedTorrentsList" class="torrent-links-list"></div>
+        </div>
+
+        <div id="noTorrentsFound" class="torrent-empty hidden">
+          No magnet links or torrent files found on this page.
+        </div>
+      </div>
+    </div>
+
     <div class="section privacy-section collapsible">
       <div class="collapsible-header" data-target="privacyBody">
         <h3>🔒 Privacy Scan</h3>

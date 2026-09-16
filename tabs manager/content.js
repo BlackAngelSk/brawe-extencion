@@ -8,9 +8,10 @@ let injectionAttempted = false;
 
 // Listen for messages from the injected script (page context)
 window.addEventListener('message', (event) => {
-  if (!videoDownloaderEnabled) return;
   if (event.source !== window) return;
-  
+
+  if (!videoDownloaderEnabled) return;
+
   if (event.data.type === 'BLOB_DETECTED') {
     detectedBlobs.push(event.data.blob);
     console.log('Blob received from page:', event.data.blob.url);
@@ -18,10 +19,8 @@ window.addEventListener('message', (event) => {
     detectedBlobs = event.data.blobs;
     console.log('Received', detectedBlobs.length, 'blobs from page');
   } else if (event.data.type === 'DOWNLOAD_RESULT') {
-    // Store for retrieval by message handler
     window.__lastDownloadResult = event.data.result;
   } else if (event.data.type === 'DOWNLOAD_VIDEO_URL') {
-    // Handle direct URL download via chrome downloads API
     console.log('Download request for URL:', event.data.url, 'as', event.data.filename);
     chrome.downloads.download({
       url: event.data.url,
@@ -116,6 +115,81 @@ chrome.storage.onChanged.addListener((changes, area) => {
   }
 });
 
+// ==================== MAGNET & TORRENT DOM SCANNING ====================
+// Content scripts have full DOM access — no injected script needed for scanning
+
+function scanMagnetLinksDirect() {
+  const magnetLinks = [];
+  // Scan <a> elements for magnet: hrefs
+  document.querySelectorAll('a[href^="magnet:"]').forEach(a => {
+    const href = a.getAttribute('href');
+    if (href && href.includes('xt=urn:btih:')) {
+      const linkInfo = {
+        url: href,
+        text: (a.textContent || '').trim().substring(0, 120),
+        title: a.getAttribute('title') || ''
+      };
+      if (!magnetLinks.some(m => m.url === href)) {
+        magnetLinks.push(linkInfo);
+      }
+    }
+  });
+
+  // Also scan page text for magnet URIs not in <a> tags
+  const bodyText = document.body ? document.body.innerText : '';
+  const magnetRegex = /magnet:\?xt=urn:btih:[A-Za-z0-9]+[^\s<>"]*/g;
+  let match;
+  while ((match = magnetRegex.exec(bodyText)) !== null) {
+    const url = match[0];
+    if (!magnetLinks.some(m => m.url === url)) {
+      magnetLinks.push({ url, text: url.substring(0, 80), title: '' });
+    }
+  }
+
+  console.log(`[Torrent Scan] Found ${magnetLinks.length} magnet link(s)`);
+  return magnetLinks;
+}
+
+function scanTorrentLinksDirect() {
+  const torrentLinks = [];
+  // Scan <a> elements for .torrent file hrefs
+  document.querySelectorAll('a[href]').forEach(a => {
+    const href = a.getAttribute('href');
+    if (href && /\.torrent(\?|$)/i.test(href)) {
+      let resolvedUrl = href;
+      try { resolvedUrl = new URL(href, window.location.origin).href; } catch (e) {}
+      const linkInfo = {
+        url: resolvedUrl,
+        text: (a.textContent || '').trim().substring(0, 120),
+        title: a.getAttribute('title') || '',
+        filename: resolvedUrl.split('/').pop().split('?')[0]
+      };
+      if (!torrentLinks.some(t => t.url === resolvedUrl)) {
+        torrentLinks.push(linkInfo);
+      }
+    }
+  });
+
+  // Scan text nodes for .torrent URLs
+  const bodyText = document.body ? document.body.innerText : '';
+  const torrentRegex = /https?:\/\/[^\s<>"]*\.torrent\b[^\s<>"]*/gi;
+  let match;
+  while ((match = torrentRegex.exec(bodyText)) !== null) {
+    const url = match[0];
+    if (!torrentLinks.some(t => t.url === url)) {
+      torrentLinks.push({
+        url,
+        text: url.substring(0, 80),
+        title: '',
+        filename: url.split('/').pop().split('?')[0]
+      });
+    }
+  }
+
+  console.log(`[Torrent Scan] Found ${torrentLinks.length} torrent file link(s)`);
+  return torrentLinks;
+}
+
 // Listen for messages from popup
 chrome.runtime.onMessage.addListener((request, sender, sendResponse) => {
   console.log('Message received:', request.action);
@@ -175,6 +249,26 @@ chrome.runtime.onMessage.addListener((request, sender, sendResponse) => {
     window.postMessage({ type: 'CLEAR_BLOBS' }, '*');
     detectedBlobs = [];
     sendResponse({ success: true });
+  }
+  else if (request.action === 'getMagnetLinks') {
+    // Scan DOM directly — content scripts have full DOM access
+    try {
+      const links = scanMagnetLinksDirect();
+      sendResponse({ links });
+    } catch (err) {
+      console.error('[Torrent Scan] Error scanning magnet links:', err);
+      sendResponse({ links: [], error: err.message });
+    }
+  }
+  else if (request.action === 'getTorrentLinks') {
+    // Scan DOM directly — content scripts have full DOM access
+    try {
+      const links = scanTorrentLinksDirect();
+      sendResponse({ links });
+    } catch (err) {
+      console.error('[Torrent Scan] Error scanning torrent links:', err);
+      sendResponse({ links: [], error: err.message });
+    }
   }
   else if (request.action === 'updateTrackerBlockList') {
     // Send tracker list to page context
